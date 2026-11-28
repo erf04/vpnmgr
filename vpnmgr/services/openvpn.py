@@ -223,6 +223,7 @@ def render_ovpn_profile(
         lines.append("auth-user-pass")
     if auth_mode == OvpnAuthMode.PASS_ONLY:
         lines.append("auth-nocache")
+        lines.append("setenv CLIENT_CERT 0")
 
     lines.append(f"<ca>\n{ca}\n</ca>")
 

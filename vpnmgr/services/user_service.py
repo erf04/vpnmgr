@@ -81,7 +81,7 @@ async def create_vpn_user(
     days: int | None = None,
     expires_at: datetime | None = None,
     protocols: Sequence[ProtocolType] = (ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS),
-    ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.PASS_ONLY,
+    ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.CERT_AND_PASS,
     ss_method: str | None = None,
     note: str = "",
 ) -> tuple[VPNUser, str]:

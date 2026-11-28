@@ -199,9 +199,9 @@
           <input x-model.number="newUser.days" type="number" min="0" placeholder="Days (0=never)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
         </div>
         <select x-model="newUser.ovpn_auth_mode" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
-          <option value="pass_only">OpenVPN: Username/Password</option>
+          <option value="cert_and_pass">OpenVPN: Cert + Password (Recommended)</option>
           <option value="cert_only">OpenVPN: Dedicated Cert</option>
-          <option value="cert_and_pass">OpenVPN: Cert + Password</option>
+          <option value="pass_only">OpenVPN: Username/Password</option>
         </select>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" @click="showCreate=false" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">Cancel</button>
@@ -234,7 +234,7 @@
         showCreate: false,
         qrUrl: '',
         qrTitle: '',
-        newUser: { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'pass_only' },
+        newUser: { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'cert_and_pass' },
 
         async init() {
           if (this.token) {
@@ -283,7 +283,7 @@
           if (res.ok) this.history = await res.json();
         },
         openCreateModal() {
-          this.newUser = { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'pass_only' };
+          this.newUser = { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'cert_and_pass' };
           this.showCreate = true;
         },
         async createUser() {

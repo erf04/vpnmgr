@@ -74,7 +74,7 @@ def user_create(
     quota: str = typer.Option("0", "--quota", help="Traffic limit e.g. 50G, 500M, or 0 for unlimited"),
     days: Optional[int] = typer.Option(30, "--days", help="Validity in days (0 for no expiry)"),
     protocols: str = typer.Option("openvpn,shadowsocks", "--protocols", help="Comma-separated protocols"),
-    ovpn_mode: OvpnAuthMode = typer.Option(OvpnAuthMode.PASS_ONLY, "--ovpn-mode", help="pass_only|cert_only|cert_and_pass"),
+    ovpn_mode: OvpnAuthMode = typer.Option(OvpnAuthMode.CERT_AND_PASS, "--ovpn-mode", help="cert_and_pass|cert_only|pass_only"),
     password: Optional[str] = typer.Option(None, "--password", help="Custom password (auto-generated if omitted)"),
     note: str = typer.Option("", "--note", help="Optional note"),
 ) -> None:

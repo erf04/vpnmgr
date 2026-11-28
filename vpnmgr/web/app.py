@@ -111,7 +111,7 @@ class CreateUserRequest(BaseModel):
     protocols: list[ProtocolType] = Field(
         default_factory=lambda: [ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS]
     )
-    ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.PASS_ONLY
+    ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.CERT_AND_PASS
     note: str = ""
 
 
@@ -313,13 +313,16 @@ async def api_download_ovpn(
     if not ovpn_cfg:
         raise HTTPException(status_code=404, detail="OpenVPN not enabled for user")
     port = settings.ovpn_port_udp if proto == "udp" else settings.ovpn_port_tcp
-    mode = ovpn_cfg.ovpn_auth_mode or OvpnAuthMode.PASS_ONLY
+    mode = ovpn_cfg.ovpn_auth_mode or OvpnAuthMode.CERT_AND_PASS
+    cert_cn = ovpn_cfg.ovpn_cert_cn or user.username
+    if mode != OvpnAuthMode.PASS_ONLY:
+        await ensure_easyrsa_client_cert(cert_cn)
     content = render_ovpn_profile(
         server_host=settings.server_host,
         port=port,
         proto=proto,
         auth_mode=mode,
-        cert_cn=ovpn_cfg.ovpn_cert_cn,
+        cert_cn=cert_cn,
     )
     return Response(
         content=content,
