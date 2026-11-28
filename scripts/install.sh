@@ -26,7 +26,7 @@ echo "=================================================="
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y openvpn easy-rsa conntrack ufw \
+apt-get install -y openvpn easy-rsa conntrack ufw openssl \
   python3 python3-venv python3-pip curl unzip sqlite3
 
 # 1. Enable IPv4 forwarding
@@ -195,15 +195,28 @@ EOF
 # Create initial admin
 /opt/vpnmgr/venv/bin/vpnmgr admin create "$ADMIN_USER" --password "$ADMIN_PASS"
 
-# Create systemd service for web panel + monitor
+# Generate self-signed TLS certificate for HTTPS Web Panel
+SSL_DIR="/etc/vpnmgr/ssl"
+mkdir -p "$SSL_DIR"
+if [[ ! -f "${SSL_DIR}/panel.crt" || ! -f "${SSL_DIR}/panel.key" ]]; then
+  echo "[*] Generating self-signed TLS certificate for ${SERVER_IP}..."
+  openssl req -x509 -nodes -newkey rsa:2048 -days 3650 \
+    -keyout "${SSL_DIR}/panel.key" \
+    -out "${SSL_DIR}/panel.crt" \
+    -subj "/CN=${SERVER_IP}" \
+    -addext "subjectAltName=IP:${SERVER_IP}" >/dev/null 2>&1
+  chmod 600 "${SSL_DIR}/panel.key"
+fi
+
+# Create systemd service for web panel + monitor (HTTPS)
 cat >/etc/systemd/system/vpnmgr-panel.service <<EOF
 [Unit]
-Description=vpnmgr Web Admin Panel & Monitor
+Description=vpnmgr Web Admin Panel & Monitor (HTTPS)
 After=network.target xray.service
 
 [Service]
 EnvironmentFile=/etc/vpnmgr/vpnmgr.env
-ExecStart=/opt/vpnmgr/venv/bin/uvicorn vpnmgr.web.app:app --host 0.0.0.0 --port ${PANEL_PORT}
+ExecStart=/opt/vpnmgr/venv/bin/uvicorn vpnmgr.web.app:app --host 0.0.0.0 --port ${PANEL_PORT} --ssl-keyfile ${SSL_DIR}/panel.key --ssl-certfile ${SSL_DIR}/panel.crt
 Restart=on-failure
 RestartSec=3
 
@@ -243,7 +256,7 @@ systemctl enable --now vpnmgr-panel.service
 echo ""
 echo "=================================================="
 echo "  Installation Complete!"
-echo "  Web Panel: http://${SERVER_IP}:${PANEL_PORT}"
+echo "  Web Panel: https://${SERVER_IP}:${PANEL_PORT}"
 echo "  Admin User: ${ADMIN_USER}"
 echo "  Admin Pass: ${ADMIN_PASS}"
 echo "  CLI: vpnmgr --help"
