@@ -1,0 +1,69 @@
+Metadata-Version: 2.4
+Name: vpnmgr
+Version: 0.1.0
+Summary: Multi-protocol VPN manager (OpenVPN + Shadowsocks/Xray) for Ubuntu servers
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn[standard]>=0.30.0
+Requires-Dist: jinja2>=3.1.4
+Requires-Dist: python-multipart>=0.0.9
+Requires-Dist: sqlalchemy[asyncio]>=2.0.30
+Requires-Dist: aiosqlite>=0.20.0
+Requires-Dist: pydantic>=2.7.0
+Requires-Dist: pydantic-settings>=2.3.0
+Requires-Dist: typer>=0.12.0
+Requires-Dist: rich>=13.7.0
+Requires-Dist: psutil>=5.9.8
+Requires-Dist: qrcode[pil]>=7.4.2
+Requires-Dist: passlib[argon2]>=1.7.4
+Requires-Dist: argon2-cffi>=23.1.0
+Requires-Dist: pyjwt>=2.8.0
+Requires-Dist: httpx>=0.27.0
+Requires-Dist: python-telegram-bot>=21.3
+Provides-Extra: dev
+Requires-Dist: pytest>=8.2.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23.7; extra == "dev"
+Requires-Dist: ruff>=0.5.0; extra == "dev"
+
+# vpnmgr — Multi-Protocol VPN Manager for Ubuntu
+
+A complete, modular VPN management suite for Ubuntu 22.04 / 24.04 LTS supporting **OpenVPN** and **Shadowsocks (Xray-core)** with:
+- Single-user and Multi-user accounts (`max_connections` enforcement)
+- Traffic quota limits & expiration dates (auto-disconnect & alerts)
+- Connection history & live online sessions
+- Both **CLI (`vpnmgr`)** and **Web Admin Panel (FastAPI + Tailwind)**
+- QR Code & Subscription URL (`/sub/{token}`) generation
+- Optional Telegram Admin Bot for alerts & quick commands
+
+## Quick Install on Ubuntu
+
+```bash
+sudo bash scripts/install.sh
+```
+
+## CLI Examples
+
+```bash
+# Create a single-user account (50GB, 30 days)
+vpnmgr user create alice --type single --quota 50G --days 30
+
+# Create a multi-user account (max 5 concurrent devices, 200GB, 60 days)
+vpnmgr user create team1 --type multi --max-conn 5 --quota 200G --days 60
+
+# Export OpenVPN profile or Shadowsocks QR
+vpnmgr user export alice --format ovpn -o alice.ovpn
+vpnmgr user export alice --format qr
+
+# Monitor online sessions & connection history
+vpnmgr online
+vpnmgr history --user alice
+vpnmgr status
+```
+
+## Development & Testing
+
+```bash
+pip install -e ".[dev]"
+pytest tests/ -v
+```

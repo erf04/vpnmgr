@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vpnmgr Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans" x-data="vpnmgrApp()" x-init="init()">
+
+  <!-- Login Screen -->
+  <div x-show="!token" class="flex items-center justify-center min-h-screen px-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
+      <h1 class="text-2xl font-bold text-indigo-400 mb-2">vpnmgr Admin</h1>
+      <p class="text-sm text-slate-400 mb-6">Multi-Protocol VPN Control Panel (OpenVPN + Shadowsocks)</p>
+      <form @submit.prevent="login()" class="space-y-4">
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Username</label>
+          <input x-model="loginForm.username" type="text" required
+                 class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-sm text-slate-300 mb-1">Password</label>
+          <input x-model="loginForm.password" type="password" required
+                 class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <p x-show="loginError" x-text="loginError" class="text-sm text-rose-400"></p>
+        <button type="submit"
+                class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold transition">
+          Sign In
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Dashboard -->
+  <div x-show="token" x-cloak class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <h1 class="text-2xl font-bold text-indigo-400">vpnmgr Control Panel</h1>
+        <p class="text-xs text-slate-400">Host: <span x-text="metrics.server_host || '-'"></span></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button @click="openCreateModal()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">+ New User</button>
+        <button @click="downloadBackup()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">Backup</button>
+        <button @click="logout()" class="px-3 py-2 rounded-lg bg-rose-900/50 hover:bg-rose-800/60 text-rose-200 text-sm">Logout</button>
+      </div>
+    </header>
+
+    <!-- Metrics Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-4 my-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">CPU Usage</div>
+        <div class="text-2xl font-bold mt-1" x-text="(metrics.cpu_percent ?? 0) + '%'"></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">RAM Usage</div>
+        <div class="text-2xl font-bold mt-1" x-text="(metrics.ram_percent ?? 0) + '%'"></div>
+        <div class="text-xs text-slate-500" x-text="(metrics.ram_used_mb ?? 0) + ' / ' + (metrics.ram_total_mb ?? 0) + ' MB'"></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Network Rx / Tx</div>
+        <div class="text-sm font-semibold mt-2" x-text="formatBytes(metrics.net_rx_bps ?? 0) + '/s ↓'"></div>
+        <div class="text-sm font-semibold text-indigo-400" x-text="formatBytes(metrics.net_tx_bps ?? 0) + '/s ↑'"></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Total / Active Users</div>
+        <div class="text-2xl font-bold mt-1" x-text="(metrics.total_users ?? 0) + ' / ' + (metrics.active_users ?? 0)"></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Online Connections</div>
+        <div class="text-2xl font-bold text-emerald-400 mt-1" x-text="metrics.online_connections ?? 0"></div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <div class="flex gap-2 mb-4 border-b border-slate-800 pb-2">
+      <button @click="tab='users'" :class="tab==='users' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Users</button>
+      <button @click="tab='online'; loadOnline()" :class="tab==='online' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Online Sessions</button>
+      <button @click="tab='history'; loadHistory()" :class="tab==='history' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Connection History</button>
+    </div>
+
+    <!-- Users Table -->
+    <div x-show="tab==='users'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-800/70 text-slate-300">
+          <tr>
+            <th class="p-3">Username</th>
+            <th class="p-3">Type / Max</th>
+            <th class="p-3">Status</th>
+            <th class="p-3">Traffic</th>
+            <th class="p-3">Expires</th>
+            <th class="p-3">Protocols</th>
+            <th class="p-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          <template x-for="u in users" :key="u.id">
+            <tr class="hover:bg-slate-800/30">
+              <td class="p-3 font-semibold" x-text="u.username"></td>
+              <td class="p-3" x-text="u.account_type + ' (' + u.max_connections + ')'"></td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded text-xs font-medium"
+                      :class="u.status==='active' ? 'bg-emerald-900/60 text-emerald-300' : 'bg-rose-900/60 text-rose-300'"
+                      x-text="u.status"></span>
+              </td>
+              <td class="p-3" x-text="formatBytes(u.traffic_used_bytes) + ' / ' + (u.traffic_limit_bytes ? formatBytes(u.traffic_limit_bytes) : '∞')"></td>
+              <td class="p-3" x-text="u.expires_at ? u.expires_at.slice(0,10) : 'Never'"></td>
+              <td class="p-3 text-xs text-slate-300" x-text="u.protocols.map(p => p.protocol).join(', ')"></td>
+              <td class="p-3 text-right space-x-1">
+                <button @click="downloadOvpn(u.username)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">.ovpn</button>
+                <button @click="copyText(u.ss_uri)" x-show="u.ss_uri" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">ss://</button>
+                <button @click="showQr(u)" x-show="u.ss_uri" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">QR</button>
+                <button @click="copyText(location.origin + '/sub/' + u.sub_token)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Sub</button>
+                <button @click="toggleUser(u)" class="px-2 py-1 rounded bg-amber-900/50 hover:bg-amber-800/60 text-xs" x-text="u.status==='active' ? 'Disable' : 'Enable'"></button>
+                <button @click="deleteUser(u.username)" class="px-2 py-1 rounded bg-rose-900/50 hover:bg-rose-800/60 text-xs">Del</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Online Sessions -->
+    <div x-show="tab==='online'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-800/70 text-slate-300">
+          <tr>
+            <th class="p-3">User ID</th>
+            <th class="p-3">Protocol</th>
+            <th class="p-3">Client IP</th>
+            <th class="p-3">Virtual IP</th>
+            <th class="p-3">Connected At</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          <template x-for="c in online" :key="c.id">
+            <tr>
+              <td class="p-3" x-text="c.user_id"></td>
+              <td class="p-3" x-text="c.protocol"></td>
+              <td class="p-3" x-text="c.client_ip"></td>
+              <td class="p-3" x-text="c.virtual_ip || '-'"></td>
+              <td class="p-3" x-text="c.connected_at"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Connection History -->
+    <div x-show="tab==='history'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-800/70 text-slate-300">
+          <tr>
+            <th class="p-3">User ID</th>
+            <th class="p-3">Protocol</th>
+            <th class="p-3">Client IP</th>
+            <th class="p-3">Connected</th>
+            <th class="p-3">Disconnected</th>
+            <th class="p-3">Up / Down</th>
+            <th class="p-3">Reason</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800">
+          <template x-for="h in history" :key="h.id">
+            <tr>
+              <td class="p-3" x-text="h.user_id"></td>
+              <td class="p-3" x-text="h.protocol"></td>
+              <td class="p-3" x-text="h.client_ip"></td>
+              <td class="p-3" x-text="h.connected_at"></td>
+              <td class="p-3" x-text="h.disconnected_at || 'ONLINE'"></td>
+              <td class="p-3" x-text="formatBytes(h.bytes_up) + ' / ' + formatBytes(h.bytes_down)"></td>
+              <td class="p-3" x-text="h.disconnect_reason || '-'"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Create User Modal -->
+  <div x-show="showCreate" x-cloak class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
+      <h2 class="text-lg font-bold">Create VPN User</h2>
+      <form @submit.prevent="createUser()" class="space-y-3">
+        <input x-model="newUser.username" placeholder="Username" required class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+        <input x-model="newUser.password" placeholder="Password (leave blank to auto-generate)" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+        <div class="grid grid-cols-2 gap-3">
+          <select x-model="newUser.account_type" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+            <option value="single">Single User</option>
+            <option value="multi">Multi User</option>
+          </select>
+          <input x-model.number="newUser.max_connections" type="number" min="0" placeholder="Max Connections" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <input x-model.number="newUser.traffic_limit_gb" type="number" step="0.5" min="0" placeholder="Quota GB (0=∞)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+          <input x-model.number="newUser.days" type="number" min="0" placeholder="Days (0=never)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <select x-model="newUser.ovpn_auth_mode" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+          <option value="pass_only">OpenVPN: Username/Password</option>
+          <option value="cert_only">OpenVPN: Dedicated Cert</option>
+          <option value="cert_and_pass">OpenVPN: Cert + Password</option>
+        </select>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" @click="showCreate=false" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div x-show="qrUrl" x-cloak @click="qrUrl=''" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center" @click.stop>
+      <h3 class="font-bold mb-3" x-text="qrTitle"></h3>
+      <img :src="qrUrl" alt="QR Code" class="mx-auto rounded-lg bg-white p-2 w-56 h-56" />
+      <button @click="qrUrl=''" class="mt-4 px-4 py-1.5 rounded-lg bg-slate-800 text-sm">Close</button>
+    </div>
+  </div>
+
+  <script>
+    function vpnmgrApp() {
+      return {
+        token: localStorage.getItem('vpnmgr_token') || '',
+        loginForm: { username: '', password: '' },
+        loginError: '',
+        tab: 'users',
+        metrics: {},
+        users: [],
+        online: [],
+        history: [],
+        showCreate: false,
+        qrUrl: '',
+        qrTitle: '',
+        newUser: { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'pass_only' },
+
+        async init() {
+          if (this.token) {
+            await this.refreshAll();
+            setInterval(() => { if (this.token) this.loadMetrics(); }, 10000);
+          }
+        },
+        headers() {
+          return { 'Authorization': 'Bearer ' + this.token, 'Content-Type': 'application/json' };
+        },
+        async login() {
+          this.loginError = '';
+          const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(this.loginForm),
+          });
+          if (!res.ok) { this.loginError = 'Invalid username or password'; return; }
+          const data = await res.json();
+          this.token = data.access_token;
+          localStorage.setItem('vpnmgr_token', this.token);
+          await this.refreshAll();
+        },
+        logout() {
+          this.token = '';
+          localStorage.removeItem('vpnmgr_token');
+        },
+        async refreshAll() {
+          await Promise.all([this.loadMetrics(), this.loadUsers()]);
+        },
+        async loadMetrics() {
+          const res = await fetch('/api/v1/metrics', { headers: this.headers() });
+          if (res.status === 401) { this.logout(); return; }
+          if (res.ok) this.metrics = await res.json();
+        },
+        async loadUsers() {
+          const res = await fetch('/api/v1/users', { headers: this.headers() });
+          if (res.ok) this.users = await res.json();
+        },
+        async loadOnline() {
+          const res = await fetch('/api/v1/online', { headers: this.headers() });
+          if (res.ok) this.online = await res.json();
+        },
+        async loadHistory() {
+          const res = await fetch('/api/v1/history', { headers: this.headers() });
+          if (res.ok) this.history = await res.json();
+        },
+        openCreateModal() {
+          this.newUser = { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'pass_only' };
+          this.showCreate = true;
+        },
+        async createUser() {
+          const payload = { ...this.newUser };
+          if (!payload.password) delete payload.password;
+          const res = await fetch('/api/v1/users', {
+            method: 'POST',
+            headers: this.headers(),
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            const created = await res.json();
+            this.showCreate = false;
+            alert(`User created! Password: ${created.raw_password}`);
+            await this.refreshAll();
+          } else {
+            const err = await res.json();
+            alert(err.detail || 'Error creating user');
+          }
+        },
+        async toggleUser(u) {
+          const next = u.status === 'active' ? 'disabled' : 'active';
+          await fetch(`/api/v1/users/${u.username}`, {
+            method: 'PATCH',
+            headers: this.headers(),
+            body: JSON.stringify({ status: next }),
+          });
+          await this.loadUsers();
+        },
+        async deleteUser(username) {
+          if (!confirm(`Delete user '${username}'?`)) return;
+          await fetch(`/api/v1/users/${username}`, { method: 'DELETE', headers: this.headers() });
+          await this.refreshAll();
+        },
+        async downloadOvpn(username) {
+          const res = await fetch(`/api/v1/users/${username}/ovpn`, { headers: this.headers() });
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${username}.ovpn`;
+          a.click();
+        },
+        async showQr(u) {
+          const res = await fetch(`/api/v1/users/${u.username}/qr`, { headers: this.headers() });
+          const blob = await res.blob();
+          this.qrTitle = `${u.username} - Shadowsocks QR`;
+          this.qrUrl = URL.createObjectURL(blob);
+        },
+        async downloadBackup() {
+          const res = await fetch('/api/v1/backup', { headers: this.headers() });
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'vpnmgr-backup.tar.gz';
+          a.click();
+        },
+        copyText(txt) {
+          if (!txt) return;
+          navigator.clipboard.writeText(txt);
+        },
+        formatBytes(bytes) {
+          if (!bytes || bytes <= 0) return '0 B';
+          const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+          const i = Math.floor(Math.log(bytes) / Math.log(k));
+          return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
+        }
+      };
+    }
+  </script>
+</body>
+</html>

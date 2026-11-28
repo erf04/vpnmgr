@@ -1,0 +1,2 @@
+[console_scripts]
+vpnmgr = vpnmgr.cli.main:app
