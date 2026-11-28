@@ -37,15 +37,32 @@ sysctl --system >/dev/null
 
 # 2. Setup NAT MASQUERADE for OpenVPN subnet (persisted via UFW before.rules)
 DEFAULT_IFACE="$(ip route show default | awk '/default/ && !seen++ {print $5}')"
-if [[ -n "$DEFAULT_IFACE" ]]; then
+if [[ -z "$DEFAULT_IFACE" ]]; then
+  echo "WARNING: Could not detect default network interface. NAT may not work."
+else
+  echo "[*] Configuring NAT masquerade on interface: $DEFAULT_IFACE"
+
+  # Inject NAT rules at top of /etc/ufw/before.rules (only once)
+  if ! grep -q "10.8.0.0/24" /etc/ufw/before.rules; then
+    TMP_BEFORE="$(mktemp)"
+    cat >"$TMP_BEFORE" <<EOF
+*nat
+:POSTROUTING ACCEPT [0:0]
+-A POSTROUTING -s 10.8.0.0/24 -o ${DEFAULT_IFACE} -j MASQUERADE
+COMMIT
+
+EOF
+    cat /etc/ufw/before.rules >>"$TMP_BEFORE"
+    cp "$TMP_BEFORE" /etc/ufw/before.rules
+    rm -f "$TMP_BEFORE"
+  fi
+
+  # Allow packet forwarding in UFW
+  sed -i 's/^DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
+
+  # Apply nat rule immediately (in-memory, before UFW enable)
   iptables -t nat -C POSTROUTING -s 10.8.0.0/24 -o "$DEFAULT_IFACE" -j MASQUERADE 2>/dev/null || \
     iptables -t nat -A POSTROUTING -s 10.8.0.0/24 -o "$DEFAULT_IFACE" -j MASQUERADE
-  if [[ -f /etc/ufw/before.rules ]] && ! grep -q "10.8.0.0/24" /etc/ufw/before.rules; then
-    sed -i "1i *nat\n:POSTROUTING ACCEPT [0:0]\n-A POSTROUTING -s 10.8.0.0/24 -o ${DEFAULT_IFACE} -j MASQUERADE\nCOMMIT\n" /etc/ufw/before.rules
-  fi
-  if [[ -f /etc/default/ufw ]]; then
-    sed -i 's/^DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
-  fi
 fi
 
 # 3. Install Xray-core
@@ -241,12 +258,17 @@ RestartSec=10
 WantedBy=multi-user.target
 EOF
 
-# 6. Firewall rules
+# 6. Firewall rules — allow required ports, then enable UFW
 ufw allow 22/tcp >/dev/null || true
 ufw allow "${OVPN_PORT}/udp" >/dev/null || true
+ufw allow "${OVPN_PORT}/tcp" >/dev/null || true
 ufw allow "${PANEL_PORT}/tcp" >/dev/null || true
 ufw allow 20000:40000/tcp >/dev/null || true
 ufw allow 20000:40000/udp >/dev/null || true
+
+# Enable UFW non-interactively (keeps SSH open from above rule)
+echo "y" | ufw enable >/dev/null 2>&1 || true
+ufw reload >/dev/null 2>&1 || true
 
 # 7. Enable & start services
 systemctl daemon-reload
