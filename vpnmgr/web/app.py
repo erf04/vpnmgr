@@ -304,7 +304,7 @@ async def api_download_ovpn(
     username: str,
     _admin: Annotated[Admin, Depends(get_current_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
-    proto: str = Query(default="udp", pattern="^(udp|tcp)$"),
+    proto: str = Query(default=settings.ovpn_default_proto, pattern="^(udp|tcp)$"),
 ):
     user = await get_user_by_username(session, username)
     if not user:

@@ -14,7 +14,8 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 SERVER_IP="${VPNMGR_SERVER_HOST:-$(curl -s4 --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')}"
 PANEL_PORT="${VPNMGR_PANEL_PORT:-8443}"
-OVPN_PORT="${VPNMGR_OVPN_PORT_UDP:-1194}"
+OVPN_PORT="${VPNMGR_OVPN_PORT_TCP:-443}"
+OVPN_PROTO="${VPNMGR_OVPN_DEFAULT_PROTO:-tcp}"
 ADMIN_USER="${VPNMGR_ADMIN_USER:-admin}"
 ADMIN_PASS="${VPNMGR_ADMIN_PASS:-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
 SECRET_KEY="${VPNMGR_SECRET_KEY:-$(head -c 36 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
@@ -159,7 +160,8 @@ cat >/etc/vpnmgr/vpnmgr.env <<EOF
 VPNMGR_SERVER_HOST=${SERVER_IP}
 VPNMGR_PANEL_PORT=${PANEL_PORT}
 VPNMGR_SECRET_KEY=${SECRET_KEY}
-VPNMGR_OVPN_PORT_UDP=${OVPN_PORT}
+VPNMGR_OVPN_DEFAULT_PROTO=${OVPN_PROTO}
+VPNMGR_OVPN_PORT_TCP=${OVPN_PORT}
 VPNMGR_DB_PATH=/var/lib/vpnmgr/vpnmgr.db
 EOF
 chmod 600 /etc/vpnmgr/vpnmgr.env
@@ -180,9 +182,14 @@ EOF
 chmod +x /usr/local/bin/vpnmgr-auth /usr/local/bin/vpnmgr-connect /usr/local/bin/vpnmgr-disconnect
 
 # OpenVPN server configuration
+OVPN_SERVER_PROTO="tcp-server"
+if [[ "${OVPN_PROTO}" == "udp" ]]; then
+  OVPN_SERVER_PROTO="udp"
+fi
+
 cat >/etc/openvpn/server/server.conf <<EOF
 port ${OVPN_PORT}
-proto udp
+proto ${OVPN_SERVER_PROTO}
 dev tun
 ca ca.crt
 cert server.crt
@@ -260,7 +267,8 @@ EOF
 
 # 6. Firewall rules — allow required ports, then enable UFW
 ufw allow 22/tcp >/dev/null || true
-ufw allow "${OVPN_PORT}/udp" >/dev/null || true
+ufw allow 443/tcp >/dev/null || true
+ufw allow 1194/udp >/dev/null || true
 ufw allow "${OVPN_PORT}/tcp" >/dev/null || true
 ufw allow "${PANEL_PORT}/tcp" >/dev/null || true
 ufw allow 20000:40000/tcp >/dev/null || true

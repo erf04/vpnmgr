@@ -310,10 +310,12 @@ def user_export(
     if fmt_l == "ovpn":
         ovpn_cfg = next((c for c in user.configs if c.protocol == ProtocolType.OPENVPN), None)
         mode = ovpn_cfg.ovpn_auth_mode if ovpn_cfg and ovpn_cfg.ovpn_auth_mode else OvpnAuthMode.PASS_ONLY
+        proto = settings.ovpn_default_proto
+        port = settings.ovpn_port_tcp if proto == "tcp" else settings.ovpn_port_udp
         content = render_ovpn_profile(
             server_host=settings.server_host,
-            port=settings.ovpn_port_udp,
-            proto="udp",
+            port=port,
+            proto=proto,
             auth_mode=mode,
             cert_cn=ovpn_cfg.ovpn_cert_cn if ovpn_cfg else None,
         )
