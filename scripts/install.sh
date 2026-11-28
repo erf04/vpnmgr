@@ -26,7 +26,7 @@ echo "=================================================="
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y openvpn easy-rsa iptables-persistent conntrack ufw \
+apt-get install -y openvpn easy-rsa conntrack ufw \
   python3 python3-venv python3-pip curl unzip sqlite3
 
 # 1. Enable IPv4 forwarding
@@ -35,12 +35,17 @@ net.ipv4.ip_forward=1
 EOF
 sysctl --system >/dev/null
 
-# 2. Setup NAT MASQUERADE for OpenVPN subnet
+# 2. Setup NAT MASQUERADE for OpenVPN subnet (persisted via UFW before.rules)
 DEFAULT_IFACE="$(ip route show default | awk '/default/ && !seen++ {print $5}')"
 if [[ -n "$DEFAULT_IFACE" ]]; then
   iptables -t nat -C POSTROUTING -s 10.8.0.0/24 -o "$DEFAULT_IFACE" -j MASQUERADE 2>/dev/null || \
     iptables -t nat -A POSTROUTING -s 10.8.0.0/24 -o "$DEFAULT_IFACE" -j MASQUERADE
-  netfilter-persistent save >/dev/null 2>&1 || true
+  if [[ -f /etc/ufw/before.rules ]] && ! grep -q "10.8.0.0/24" /etc/ufw/before.rules; then
+    sed -i "1i *nat\n:POSTROUTING ACCEPT [0:0]\n-A POSTROUTING -s 10.8.0.0/24 -o ${DEFAULT_IFACE} -j MASQUERADE\nCOMMIT\n" /etc/ufw/before.rules
+  fi
+  if [[ -f /etc/default/ufw ]]; then
+    sed -i 's/^DEFAULT_FORWARD_POLICY="DROP"/DEFAULT_FORWARD_POLICY="ACCEPT"/' /etc/default/ufw
+  fi
 fi
 
 # 3. Install Xray-core
