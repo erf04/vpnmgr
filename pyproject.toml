@@ -42,6 +42,9 @@ vpnmgr = "vpnmgr.cli.main:app"
 where = ["."]
 include = ["vpnmgr*"]
 
+[tool.setuptools.package-data]
+vpnmgr = ["web/templates/*.html"]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]

@@ -135,7 +135,7 @@ cp -r "${PROJECT_DIR}/vpnmgr" /opt/vpnmgr/
 cp "${PROJECT_DIR}/pyproject.toml" /opt/vpnmgr/
 python3 -m venv /opt/vpnmgr/venv
 /opt/vpnmgr/venv/bin/pip install --upgrade pip >/dev/null
-/opt/vpnmgr/venv/bin/pip install /opt/vpnmgr >/dev/null
+/opt/vpnmgr/venv/bin/pip install --no-cache-dir --force-reinstall /opt/vpnmgr >/dev/null
 ln -sf /opt/vpnmgr/venv/bin/vpnmgr /usr/local/bin/vpnmgr
 
 cat >/etc/vpnmgr/vpnmgr.env <<EOF
