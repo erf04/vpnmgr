@@ -6,28 +6,49 @@
   <title>vpnmgr Admin Panel</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak] { display: none !important; }
+  </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans" x-data="vpnmgrApp()" x-init="init()">
+
+  <!-- Toast Notification -->
+  <div x-show="toast.show" x-cloak
+       x-transition:enter="transition ease-out duration-300"
+       x-transition:enter-start="opacity-0 transform translate-y-4"
+       x-transition:enter-end="opacity-100 transform translate-y-0"
+       x-transition:leave="transition ease-in duration-200"
+       x-transition:leave-start="opacity-100 transform translate-y-0"
+       x-transition:leave-end="opacity-0 transform translate-y-4"
+       class="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium"
+       :class="toast.type === 'success' ? 'bg-emerald-950 border-emerald-700 text-emerald-200' : 'bg-rose-950 border-rose-700 text-rose-200'">
+    <span x-text="toast.message"></span>
+  </div>
 
   <!-- Login Screen -->
   <div x-show="!token" class="flex items-center justify-center min-h-screen px-4">
     <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
-      <h1 class="text-2xl font-bold text-indigo-400 mb-2">vpnmgr Admin</h1>
-      <p class="text-sm text-slate-400 mb-6">Multi-Protocol VPN Control Panel (OpenVPN + Shadowsocks)</p>
-      <form @submit.prevent="login()" class="space-y-4">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-lg">VPN</div>
+        <div>
+          <h1 class="text-2xl font-bold text-indigo-400">vpnmgr Admin</h1>
+          <p class="text-xs text-slate-400">OpenVPN & Shadowsocks Multi-Protocol Manager</p>
+        </div>
+      </div>
+      <form @submit.prevent="login()" class="space-y-4 mt-6">
         <div>
           <label class="block text-sm text-slate-300 mb-1">Username</label>
-          <input x-model="loginForm.username" type="text" required
-                 class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500" />
+          <input x-model="loginForm.username" type="text" required autofocus
+                 class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500 text-sm" />
         </div>
         <div>
           <label class="block text-sm text-slate-300 mb-1">Password</label>
           <input x-model="loginForm.password" type="password" required
-                 class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500" />
+                 class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 focus:outline-none focus:border-indigo-500 text-sm" />
         </div>
         <p x-show="loginError" x-text="loginError" class="text-sm text-rose-400"></p>
         <button type="submit"
-                class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold transition">
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold transition shadow-lg shadow-indigo-600/30">
           Sign In
         </button>
       </form>
@@ -37,186 +58,342 @@
   <!-- Main Dashboard -->
   <div x-show="token" x-cloak class="max-w-7xl mx-auto px-4 py-6">
     <!-- Header -->
-    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
-      <div>
-        <h1 class="text-2xl font-bold text-indigo-400">vpnmgr Control Panel</h1>
-        <p class="text-xs text-slate-400">Host: <span x-text="metrics.server_host || '-'"></span></p>
-      </div>
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800/80">
       <div class="flex items-center gap-3">
-        <button @click="openCreateModal()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium">+ New User</button>
-        <button @click="downloadBackup()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">Backup</button>
-        <button @click="logout()" class="px-3 py-2 rounded-lg bg-rose-900/50 hover:bg-rose-800/60 text-rose-200 text-sm">Logout</button>
+        <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center font-bold text-indigo-400">VPN</div>
+        <div>
+          <h1 class="text-xl md:text-2xl font-bold text-white tracking-tight">vpnmgr Control Panel</h1>
+          <p class="text-xs text-slate-400">Server Host: <span class="text-indigo-400 font-mono" x-text="metrics.server_host || location.hostname"></span></p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button @click="openCreateModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
+          <span>+</span> Create User
+        </button>
+        <button @click="downloadBackup()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-slate-800 text-sm text-slate-300 transition">Backup</button>
+        <button @click="logout()" class="px-3.5 py-2 rounded-xl bg-rose-950/60 border border-rose-800/60 hover:bg-rose-900 text-rose-200 text-sm transition">Logout</button>
       </div>
     </header>
 
     <!-- Metrics Cards -->
-    <section class="grid grid-cols-2 md:grid-cols-5 gap-4 my-6">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-slate-400">CPU Usage</div>
-        <div class="text-2xl font-bold mt-1" x-text="(metrics.cpu_percent ?? 0) + '%'"></div>
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-3.5 my-6">
+      <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">CPU Usage</div>
+        <div class="text-2xl font-bold mt-1.5 text-white" x-text="(metrics.cpu_percent ?? 0) + '%'"></div>
+        <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
+          <div class="bg-indigo-500 h-full rounded-full transition-all duration-500" :style="'width: ' + Math.min(100, metrics.cpu_percent || 0) + '%'"></div>
+        </div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-slate-400">RAM Usage</div>
-        <div class="text-2xl font-bold mt-1" x-text="(metrics.ram_percent ?? 0) + '%'"></div>
-        <div class="text-xs text-slate-500" x-text="(metrics.ram_used_mb ?? 0) + ' / ' + (metrics.ram_total_mb ?? 0) + ' MB'"></div>
+      <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">RAM Usage</div>
+        <div class="text-2xl font-bold mt-1.5 text-white" x-text="(metrics.ram_percent ?? 0) + '%'"></div>
+        <div class="text-xs text-slate-500 mt-2 font-mono" x-text="(metrics.ram_used_mb ?? 0) + ' / ' + (metrics.ram_total_mb ?? 0) + ' MB'"></div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-slate-400">Network Rx / Tx</div>
-        <div class="text-sm font-semibold mt-2" x-text="formatBytes(metrics.net_rx_bps ?? 0) + '/s ↓'"></div>
-        <div class="text-sm font-semibold text-indigo-400" x-text="formatBytes(metrics.net_tx_bps ?? 0) + '/s ↑'"></div>
+      <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">Realtime Traffic</div>
+        <div class="text-sm font-semibold mt-2 text-emerald-400 font-mono" x-text="'↓ ' + formatBytes(metrics.net_rx_bps ?? 0) + '/s'"></div>
+        <div class="text-sm font-semibold text-indigo-400 font-mono" x-text="'↑ ' + formatBytes(metrics.net_tx_bps ?? 0) + '/s'"></div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-slate-400">Total / Active Users</div>
-        <div class="text-2xl font-bold mt-1" x-text="(metrics.total_users ?? 0) + ' / ' + (metrics.active_users ?? 0)"></div>
+      <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 font-medium">Total / Active Users</div>
+        <div class="text-2xl font-bold mt-1.5 text-white">
+          <span x-text="metrics.total_users ?? 0"></span>
+          <span class="text-slate-500 text-lg">/</span>
+          <span class="text-emerald-400" x-text="metrics.active_users ?? 0"></span>
+        </div>
+        <div class="text-xs text-slate-500 mt-2">Active Accounts</div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
-        <div class="text-xs text-slate-400">Online Connections</div>
-        <div class="text-2xl font-bold text-emerald-400 mt-1" x-text="metrics.online_connections ?? 0"></div>
+      <div class="bg-slate-900/80 border border-slate-800/80 rounded-2xl p-4 col-span-2 md:col-span-1">
+        <div class="text-xs text-slate-400 font-medium">Online Sessions</div>
+        <div class="text-2xl font-bold text-emerald-400 mt-1.5" x-text="metrics.online_connections ?? 0"></div>
+        <div class="text-xs text-slate-500 mt-2">Live Connections</div>
       </div>
     </section>
 
-    <!-- Tabs -->
-    <div class="flex gap-2 mb-4 border-b border-slate-800 pb-2">
-      <button @click="tab='users'" :class="tab==='users' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Users</button>
-      <button @click="tab='online'; loadOnline()" :class="tab==='online' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Online Sessions</button>
-      <button @click="tab='history'; loadHistory()" :class="tab==='history' ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-400'" class="px-4 py-1.5 rounded-lg text-sm font-medium">Connection History</button>
+    <!-- Tabs & Search bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="flex bg-slate-900/80 p-1 border border-slate-800/80 rounded-xl gap-1">
+        <button @click="tab='users'" :class="tab==='users' ? 'bg-indigo-600 text-white font-medium shadow' : 'text-slate-400 hover:text-white'" class="px-4 py-1.5 rounded-lg text-sm transition">Users</button>
+        <button @click="tab='online'; loadOnline()" :class="tab==='online' ? 'bg-indigo-600 text-white font-medium shadow' : 'text-slate-400 hover:text-white'" class="px-4 py-1.5 rounded-lg text-sm transition">Online Sessions (<span x-text="online.length"></span>)</button>
+        <button @click="tab='history'; loadHistory()" :class="tab==='history' ? 'bg-indigo-600 text-white font-medium shadow' : 'text-slate-400 hover:text-white'" class="px-4 py-1.5 rounded-lg text-sm transition">Connection History</button>
+      </div>
+
+      <div x-show="tab==='users'" class="w-full md:w-64">
+        <input x-model="searchQuery" @input="filterUsers()" type="text" placeholder="Search username..."
+               class="w-full px-3.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 focus:outline-none focus:border-indigo-500 text-sm placeholder-slate-500" />
+      </div>
     </div>
 
     <!-- Users Table -->
-    <div x-show="tab==='users'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
-      <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/70 text-slate-300">
-          <tr>
-            <th class="p-3">Username</th>
-            <th class="p-3">Type / Max</th>
-            <th class="p-3">Status</th>
-            <th class="p-3">Traffic</th>
-            <th class="p-3">Expires</th>
-            <th class="p-3">Protocols</th>
-            <th class="p-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800">
-          <template x-for="u in users" :key="u.id">
-            <tr class="hover:bg-slate-800/30">
-              <td class="p-3 font-semibold" x-text="u.username"></td>
-              <td class="p-3" x-text="u.account_type + ' (' + u.max_connections + ')'"></td>
-              <td class="p-3">
-                <span class="px-2 py-0.5 rounded text-xs font-medium"
-                      :class="u.status==='active' ? 'bg-emerald-900/60 text-emerald-300' : 'bg-rose-900/60 text-rose-300'"
-                      x-text="u.status"></span>
-              </td>
-              <td class="p-3" x-text="formatBytes(u.traffic_used_bytes) + ' / ' + (u.traffic_limit_bytes ? formatBytes(u.traffic_limit_bytes) : '∞')"></td>
-              <td class="p-3" x-text="u.expires_at ? u.expires_at.slice(0,10) : 'Never'"></td>
-              <td class="p-3 text-xs text-slate-300" x-text="u.protocols.map(p => p.protocol).join(', ')"></td>
-              <td class="p-3 text-right space-x-1">
-                <button @click="downloadOvpn(u.username)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">.ovpn</button>
-                <button @click="copyText(u.ss_uri)" x-show="u.ss_uri" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">ss://</button>
-                <button @click="showQr(u)" x-show="u.ss_uri" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">QR</button>
-                <button @click="copyText(location.origin + '/sub/' + u.sub_token)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Sub</button>
-                <button @click="toggleUser(u)" class="px-2 py-1 rounded bg-amber-900/50 hover:bg-amber-800/60 text-xs" x-text="u.status==='active' ? 'Disable' : 'Enable'"></button>
-                <button @click="deleteUser(u.username)" class="px-2 py-1 rounded bg-rose-900/50 hover:bg-rose-800/60 text-xs">Del</button>
-              </td>
+    <div x-show="tab==='users'" class="bg-slate-900/80 border border-slate-800/80 rounded-2xl overflow-hidden shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-800/50 text-slate-300 text-xs uppercase tracking-wider border-b border-slate-800">
+            <tr>
+              <th class="p-3.5">Username</th>
+              <th class="p-3.5">Type / Max Conn</th>
+              <th class="p-3.5">Status</th>
+              <th class="p-3.5">Traffic (Used / Limit)</th>
+              <th class="p-3.5">Expires</th>
+              <th class="p-3.5">Protocols</th>
+              <th class="p-3.5 text-right">Quick Links & Actions</th>
             </tr>
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 font-sans">
+            <template x-for="u in filteredUsers" :key="u.id">
+              <tr class="hover:bg-slate-800/30 transition">
+                <td class="p-3.5">
+                  <div class="font-semibold text-white flex items-center gap-2">
+                    <span x-text="u.username"></span>
+                    <span x-show="u.note" class="text-[11px] text-slate-400 font-normal italic" x-text="'(' + u.note + ')'"></span>
+                  </div>
+                </td>
+                <td class="p-3.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium"
+                        :class="u.account_type === 'single' ? 'bg-blue-950/60 text-blue-300 border border-blue-800/50' : 'bg-purple-950/60 text-purple-300 border border-purple-800/50'"
+                        x-text="u.account_type.toUpperCase() + ' (' + (u.max_connections || '∞') + ')'"></span>
+                </td>
+                <td class="p-3.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                        :class="{
+                          'bg-emerald-950/70 text-emerald-300 border border-emerald-800/60': u.status==='active',
+                          'bg-rose-950/70 text-rose-300 border border-rose-800/60': u.status==='disabled',
+                          'bg-amber-950/70 text-amber-300 border border-amber-800/60': u.status==='expired' || u.status==='quota_exceeded'
+                        }"
+                        x-text="u.status"></span>
+                </td>
+                <td class="p-3.5 font-mono text-xs">
+                  <span class="text-white" x-text="formatBytes(u.traffic_used_bytes)"></span>
+                  <span class="text-slate-500">/</span>
+                  <span class="text-slate-400" x-text="u.traffic_limit_bytes ? formatBytes(u.traffic_limit_bytes) : '∞'"></span>
+                </td>
+                <td class="p-3.5 text-xs text-slate-300 font-mono" x-text="u.expires_at ? u.expires_at.slice(0,10) : 'Never'"></td>
+                <td class="p-3.5">
+                  <div class="flex flex-wrap gap-1">
+                    <template x-for="p in u.protocols" :key="p.protocol">
+                      <span class="px-1.5 py-0.5 rounded text-[11px] bg-slate-800 text-slate-300 border border-slate-700/60 font-mono" x-text="p.protocol === 'openvpn' ? 'OpenVPN' : 'SS:' + (p.ss_port || '')"></span>
+                    </template>
+                  </div>
+                </td>
+                <td class="p-3.5 text-right">
+                  <div class="inline-flex items-center gap-1.5">
+                    <!-- .ovpn Download Dropdown/Buttons -->
+                    <div class="inline-flex rounded-lg border border-slate-700/60 overflow-hidden">
+                      <button @click="downloadOvpn(u.username, 'udp')" title="Download UDP .ovpn Profile (Fast)"
+                              class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-mono font-medium transition border-r border-slate-700/60">
+                        UDP
+                      </button>
+                      <button @click="downloadOvpn(u.username, 'tcp')" title="Download TCP .ovpn Profile"
+                              class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-indigo-300 text-xs font-mono font-medium transition">
+                        TCP
+                      </button>
+                    </div>
+                    <!-- Copy ss:// URI -->
+                    <button @click="copyText(u.ss_uri, 'Shadowsocks link copied!')" x-show="u.ss_uri" title="Copy Shadowsocks URI"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-mono font-medium transition border border-slate-700/60">
+                      ss://
+                    </button>
+                    <!-- Show QR -->
+                    <button @click="showQr(u)" x-show="u.ss_uri" title="Show QR Code"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-mono font-medium transition border border-slate-700/60">
+                      QR
+                    </button>
+                    <!-- Copy Subscription URL -->
+                    <button @click="copyText(getSubUrl(u), 'Subscription URL copied!')" title="Copy Client Subscription Link"
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-mono font-medium transition border border-slate-700/60">
+                      Sub
+                    </button>
+                    <!-- Toggle Enable/Disable -->
+                    <button @click="toggleUser(u)"
+                            class="px-2.5 py-1 rounded-lg text-xs font-medium transition"
+                            :class="u.status==='active' ? 'bg-amber-950/60 hover:bg-amber-900 border border-amber-800/50 text-amber-200' : 'bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800/50 text-emerald-200'"
+                            x-text="u.status==='active' ? 'Disable' : 'Enable'"></button>
+                    <!-- Delete -->
+                    <button @click="deleteUser(u.username)" title="Delete User"
+                            class="px-2 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900 border border-rose-800/50 text-rose-300 text-xs font-medium transition">
+                      ✕
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </template>
+            <tr x-show="filteredUsers.length === 0">
+              <td colspan="7" class="p-8 text-center text-slate-500">No users found.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Online Sessions -->
-    <div x-show="tab==='online'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
-      <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/70 text-slate-300">
-          <tr>
-            <th class="p-3">User ID</th>
-            <th class="p-3">Protocol</th>
-            <th class="p-3">Client IP</th>
-            <th class="p-3">Virtual IP</th>
-            <th class="p-3">Connected At</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800">
-          <template x-for="c in online" :key="c.id">
+    <div x-show="tab==='online'" class="bg-slate-900/80 border border-slate-800/80 rounded-2xl overflow-hidden shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-800/50 text-slate-300 text-xs uppercase tracking-wider border-b border-slate-800">
             <tr>
-              <td class="p-3" x-text="c.user_id"></td>
-              <td class="p-3" x-text="c.protocol"></td>
-              <td class="p-3" x-text="c.client_ip"></td>
-              <td class="p-3" x-text="c.virtual_ip || '-'"></td>
-              <td class="p-3" x-text="c.connected_at"></td>
+              <th class="p-3.5">User ID</th>
+              <th class="p-3.5">Protocol</th>
+              <th class="p-3.5">Client IP</th>
+              <th class="p-3.5">Virtual IP</th>
+              <th class="p-3.5">Connected At</th>
+              <th class="p-3.5 text-right">Traffic</th>
             </tr>
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 font-sans">
+            <template x-for="c in online" :key="c.id">
+              <tr class="hover:bg-slate-800/30 transition">
+                <td class="p-3.5 font-semibold text-white" x-text="c.user_id"></td>
+                <td class="p-3.5"><span class="px-2 py-0.5 rounded text-xs bg-slate-800 font-mono text-indigo-300 uppercase" x-text="c.protocol"></span></td>
+                <td class="p-3.5 font-mono text-xs text-slate-300" x-text="c.client_ip"></td>
+                <td class="p-3.5 font-mono text-xs text-slate-400" x-text="c.virtual_ip || '-'"></td>
+                <td class="p-3.5 text-xs text-slate-300" x-text="c.connected_at"></td>
+                <td class="p-3.5 text-right font-mono text-xs" x-text="formatBytes(c.bytes_up) + ' ↑ / ' + formatBytes(c.bytes_down) + ' ↓'"></td>
+              </tr>
+            </template>
+            <tr x-show="online.length === 0">
+              <td colspan="6" class="p-8 text-center text-slate-500">No active sessions at the moment.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Connection History -->
-    <div x-show="tab==='history'" class="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
-      <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/70 text-slate-300">
-          <tr>
-            <th class="p-3">User ID</th>
-            <th class="p-3">Protocol</th>
-            <th class="p-3">Client IP</th>
-            <th class="p-3">Connected</th>
-            <th class="p-3">Disconnected</th>
-            <th class="p-3">Up / Down</th>
-            <th class="p-3">Reason</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800">
-          <template x-for="h in history" :key="h.id">
+    <div x-show="tab==='history'" class="bg-slate-900/80 border border-slate-800/80 rounded-2xl overflow-hidden shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-800/50 text-slate-300 text-xs uppercase tracking-wider border-b border-slate-800">
             <tr>
-              <td class="p-3" x-text="h.user_id"></td>
-              <td class="p-3" x-text="h.protocol"></td>
-              <td class="p-3" x-text="h.client_ip"></td>
-              <td class="p-3" x-text="h.connected_at"></td>
-              <td class="p-3" x-text="h.disconnected_at || 'ONLINE'"></td>
-              <td class="p-3" x-text="formatBytes(h.bytes_up) + ' / ' + formatBytes(h.bytes_down)"></td>
-              <td class="p-3" x-text="h.disconnect_reason || '-'"></td>
+              <th class="p-3.5">User ID</th>
+              <th class="p-3.5">Protocol</th>
+              <th class="p-3.5">Client IP</th>
+              <th class="p-3.5">Connected</th>
+              <th class="p-3.5">Disconnected</th>
+              <th class="p-3.5">Up / Down</th>
+              <th class="p-3.5">Reason</th>
             </tr>
-          </template>
-        </tbody>
-      </table>
+          </thead>
+          <tbody class="divide-y divide-slate-800/60 font-sans">
+            <template x-for="h in history" :key="h.id">
+              <tr class="hover:bg-slate-800/30 transition">
+                <td class="p-3.5 font-semibold text-white" x-text="h.user_id"></td>
+                <td class="p-3.5"><span class="px-2 py-0.5 rounded text-xs bg-slate-800 font-mono text-slate-300 uppercase" x-text="h.protocol"></span></td>
+                <td class="p-3.5 font-mono text-xs text-slate-300" x-text="h.client_ip"></td>
+                <td class="p-3.5 text-xs text-slate-400" x-text="h.connected_at"></td>
+                <td class="p-3.5 text-xs" :class="h.disconnected_at ? 'text-slate-400' : 'text-emerald-400 font-semibold'" x-text="h.disconnected_at || 'ONLINE'"></td>
+                <td class="p-3.5 font-mono text-xs" x-text="formatBytes(h.bytes_up) + ' / ' + formatBytes(h.bytes_down)"></td>
+                <td class="p-3.5 text-xs text-slate-400" x-text="h.disconnect_reason || '-'"></td>
+              </tr>
+            </template>
+            <tr x-show="history.length === 0">
+              <td colspan="7" class="p-8 text-center text-slate-500">No connection logs recorded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
-  <!-- Create User Modal -->
-  <div x-show="showCreate" x-cloak class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4">
-      <h2 class="text-lg font-bold">Create VPN User</h2>
-      <form @submit.prevent="createUser()" class="space-y-3">
-        <input x-model="newUser.username" placeholder="Username" required class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
-        <input x-model="newUser.password" placeholder="Password (leave blank to auto-generate)" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
-        <div class="grid grid-cols-2 gap-3">
-          <select x-model="newUser.account_type" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
-            <option value="single">Single User</option>
-            <option value="multi">Multi User</option>
+  <!-- Create User Modal (Enhanced Form) -->
+  <div x-show="showCreate" x-cloak class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-6 md:p-8 space-y-5 shadow-2xl" @click.stop>
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h2 class="text-lg font-bold text-white">Create New VPN Account</h2>
+        <button @click="showCreate=false" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <form @submit.prevent="createUser()" class="space-y-4">
+        <!-- Username & Password -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Username *</label>
+            <input x-model="newUser.username" placeholder="e.g. user01" required
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500 font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+            <input x-model="newUser.password" placeholder="Leave blank to auto-gen"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500 font-mono" />
+          </div>
+        </div>
+
+        <!-- Account Type & Max Connections -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Account Type</label>
+            <select x-model="newUser.account_type" @change="onAccountTypeChange()"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500">
+              <option value="single">Single User (1 Device)</option>
+              <option value="multi">Multi User (Multiple Devices)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Max Concurrent Devices</label>
+            <input x-model.number="newUser.max_connections" type="number" min="0" placeholder="0 = Unlimited"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Traffic Quota & Duration -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Traffic Quota (GB)</label>
+            <input x-model.number="newUser.traffic_limit_gb" type="number" step="1" min="0" placeholder="0 for Unlimited"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Validity Period (Days)</label>
+            <input x-model.number="newUser.days" type="number" min="0" placeholder="0 for Never Expire"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- OpenVPN Auth Mode -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">OpenVPN Profile Auth Mode</label>
+          <select x-model="newUser.ovpn_auth_mode"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500">
+            <option value="cert_and_pass">Cert + Username/Password (Most Secure & Recommended)</option>
+            <option value="cert_only">Dedicated Client Certificate Only</option>
+            <option value="pass_only">Username / Password Only (Shared Profile)</option>
           </select>
-          <input x-model.number="newUser.max_connections" type="number" min="0" placeholder="Max Connections" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <input x-model.number="newUser.traffic_limit_gb" type="number" step="0.5" min="0" placeholder="Quota GB (0=∞)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
-          <input x-model.number="newUser.days" type="number" min="0" placeholder="Days (0=never)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+
+        <!-- Note / Comment -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Admin Note / Tag (Optional)</label>
+          <input x-model="newUser.note" placeholder="e.g. VIP client, Phone, Team member"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
         </div>
-        <select x-model="newUser.ovpn_auth_mode" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
-          <option value="cert_and_pass">OpenVPN: Cert + Password (Recommended)</option>
-          <option value="cert_only">OpenVPN: Dedicated Cert</option>
-          <option value="pass_only">OpenVPN: Username/Password</option>
-        </select>
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" @click="showCreate=false" class="px-4 py-2 rounded-lg bg-slate-800 text-sm">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">Create</button>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+          <button type="button" @click="showCreate=false" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold shadow-lg shadow-indigo-600/30 transition">
+            Create Account
+          </button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- QR Modal -->
-  <div x-show="qrUrl" x-cloak @click="qrUrl=''" class="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center" @click.stop>
-      <h3 class="font-bold mb-3" x-text="qrTitle"></h3>
-      <img :src="qrUrl" alt="QR Code" class="mx-auto rounded-lg bg-white p-2 w-56 h-56" />
-      <button @click="qrUrl=''" class="mt-4 px-4 py-1.5 rounded-lg bg-slate-800 text-sm">Close</button>
+  <!-- QR & Details Modal -->
+  <div x-show="qrModal.show" x-cloak @click="qrModal.show=false" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-sm w-full text-center space-y-4 shadow-2xl" @click.stop>
+      <h3 class="font-bold text-lg text-white" x-text="qrModal.title"></h3>
+      <div class="bg-white p-3 rounded-2xl inline-block shadow-inner">
+        <img :src="qrModal.imgUrl" alt="QR Code" class="w-56 h-56 mx-auto object-contain" />
+      </div>
+      <p class="text-xs text-slate-400">Scan this QR in Outline, v2rayNG, Shadowrocket, or Nekobox</p>
+      <div class="flex gap-2">
+        <button @click="copyText(qrModal.rawLink, 'Link copied!')" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold transition">
+          Copy Link
+        </button>
+        <button @click="qrModal.show=false" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition">
+          Close
+        </button>
+      </div>
     </div>
   </div>
 
@@ -227,20 +404,35 @@
         loginForm: { username: '', password: '' },
         loginError: '',
         tab: 'users',
+        searchQuery: '',
         metrics: {},
         users: [],
+        filteredUsers: [],
         online: [],
         history: [],
         showCreate: false,
-        qrUrl: '',
-        qrTitle: '',
-        newUser: { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'cert_and_pass' },
+        toast: { show: false, message: '', type: 'success' },
+        qrModal: { show: false, title: '', imgUrl: '', rawLink: '' },
+        newUser: {
+          username: '',
+          password: '',
+          account_type: 'single',
+          max_connections: 1,
+          traffic_limit_gb: 50,
+          days: 30,
+          ovpn_auth_mode: 'cert_and_pass',
+          note: ''
+        },
 
         async init() {
           if (this.token) {
             await this.refreshAll();
             setInterval(() => { if (this.token) this.loadMetrics(); }, 10000);
           }
+        },
+        showToast(message, type = 'success') {
+          this.toast = { show: true, message, type };
+          setTimeout(() => { this.toast.show = false; }, 3000);
         },
         headers() {
           return { 'Authorization': 'Bearer ' + this.token, 'Content-Type': 'application/json' };
@@ -252,11 +444,15 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(this.loginForm),
           });
-          if (!res.ok) { this.loginError = 'Invalid username or password'; return; }
+          if (!res.ok) {
+            this.loginError = 'Invalid admin username or password';
+            return;
+          }
           const data = await res.json();
           this.token = data.access_token;
           localStorage.setItem('vpnmgr_token', this.token);
           await this.refreshAll();
+          this.showToast('Logged in successfully!');
         },
         logout() {
           this.token = '';
@@ -272,7 +468,20 @@
         },
         async loadUsers() {
           const res = await fetch('/api/v1/users', { headers: this.headers() });
-          if (res.ok) this.users = await res.json();
+          if (res.ok) {
+            this.users = await res.json();
+            this.filterUsers();
+          }
+        },
+        filterUsers() {
+          const q = this.searchQuery.toLowerCase().trim();
+          if (!q) {
+            this.filteredUsers = [...this.users];
+          } else {
+            this.filteredUsers = this.users.filter(u =>
+              u.username.toLowerCase().includes(q) || (u.note && u.note.toLowerCase().includes(q))
+            );
+          }
         },
         async loadOnline() {
           const res = await fetch('/api/v1/online', { headers: this.headers() });
@@ -283,8 +492,24 @@
           if (res.ok) this.history = await res.json();
         },
         openCreateModal() {
-          this.newUser = { username: '', password: '', account_type: 'single', max_connections: 1, traffic_limit_gb: 50, days: 30, ovpn_auth_mode: 'cert_and_pass' };
+          this.newUser = {
+            username: '',
+            password: '',
+            account_type: 'single',
+            max_connections: 1,
+            traffic_limit_gb: 50,
+            days: 30,
+            ovpn_auth_mode: 'cert_and_pass',
+            note: ''
+          };
           this.showCreate = true;
+        },
+        onAccountTypeChange() {
+          if (this.newUser.account_type === 'single') {
+            this.newUser.max_connections = 1;
+          } else if (this.newUser.max_connections === 1) {
+            this.newUser.max_connections = 3;
+          }
         },
         async createUser() {
           const payload = { ...this.newUser };
@@ -297,7 +522,7 @@
           if (res.ok) {
             const created = await res.json();
             this.showCreate = false;
-            alert(`User created! Password: ${created.raw_password}`);
+            this.showToast(`User created: ${created.username} (Password: ${created.raw_password})`);
             await this.refreshAll();
           } else {
             const err = await res.json();
@@ -312,25 +537,43 @@
             body: JSON.stringify({ status: next }),
           });
           await this.loadUsers();
+          this.showToast(`User ${u.username} set to ${next}`);
         },
         async deleteUser(username) {
-          if (!confirm(`Delete user '${username}'?`)) return;
+          if (!confirm(`Are you sure you want to delete user '${username}'?`)) return;
           await fetch(`/api/v1/users/${username}`, { method: 'DELETE', headers: this.headers() });
           await this.refreshAll();
+          this.showToast(`User ${username} deleted`);
         },
-        async downloadOvpn(username) {
-          const res = await fetch(`/api/v1/users/${username}/ovpn`, { headers: this.headers() });
+        async downloadOvpn(username, proto = 'udp') {
+          const res = await fetch(`/api/v1/users/${username}/ovpn?proto=${proto}`, { headers: this.headers() });
+          if (!res.ok) {
+            alert(`Failed to download ${proto.toUpperCase()} .ovpn profile`);
+            return;
+          }
           const blob = await res.blob();
           const a = document.createElement('a');
           a.href = URL.createObjectURL(blob);
-          a.download = `${username}.ovpn`;
+          a.download = `${username}-${proto}.ovpn`;
           a.click();
+          this.showToast(`Downloaded ${proto.toUpperCase()} .ovpn profile`);
         },
         async showQr(u) {
           const res = await fetch(`/api/v1/users/${u.username}/qr`, { headers: this.headers() });
+          if (!res.ok) {
+            alert('Shadowsocks is not enabled or failed to generate QR');
+            return;
+          }
           const blob = await res.blob();
-          this.qrTitle = `${u.username} - Shadowsocks QR`;
-          this.qrUrl = URL.createObjectURL(blob);
+          this.qrModal = {
+            show: true,
+            title: `${u.username} — Shadowsocks`,
+            imgUrl: URL.createObjectURL(blob),
+            rawLink: u.ss_uri || ''
+          };
+        },
+        getSubUrl(u) {
+          return `${location.protocol}//${location.host}/sub/${u.sub_token}`;
         },
         async downloadBackup() {
           const res = await fetch('/api/v1/backup', { headers: this.headers() });
@@ -339,10 +582,39 @@
           a.href = URL.createObjectURL(blob);
           a.download = 'vpnmgr-backup.tar.gz';
           a.click();
+          this.showToast('Backup archive downloaded');
         },
-        copyText(txt) {
-          if (!txt) return;
-          navigator.clipboard.writeText(txt);
+        copyText(txt, successMsg = 'Copied to clipboard!') {
+          if (!txt) {
+            this.showToast('No link available for this user', 'error');
+            return;
+          }
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(txt).then(() => {
+              this.showToast(successMsg);
+            }).catch(() => {
+              this.fallbackCopy(txt, successMsg);
+            });
+          } else {
+            this.fallbackCopy(txt, successMsg);
+          }
+        },
+        fallbackCopy(txt, successMsg) {
+          const textArea = document.createElement('textarea');
+          textArea.value = txt;
+          textArea.style.position = 'fixed';
+          textArea.style.left = '-999999px';
+          textArea.style.top = '-999999px';
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          try {
+            document.execCommand('copy');
+            this.showToast(successMsg);
+          } catch (err) {
+            prompt('Copy link manually:', txt);
+          }
+          document.body.removeChild(textArea);
         },
         formatBytes(bytes) {
           if (!bytes || bytes <= 0) return '0 B';

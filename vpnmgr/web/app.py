@@ -127,7 +127,8 @@ class UpdateUserRequest(BaseModel):
     note: str | None = None
 
 
-def _serialize_user(user) -> dict:
+def _serialize_user(user, request_host: str | None = None) -> dict:
+    host = request_host or settings.server_host
     return {
         "id": user.id,
         "username": user.username,
@@ -150,7 +151,7 @@ def _serialize_user(user) -> dict:
             }
             for c in user.configs
         ],
-        "ss_uri": get_user_ss_uri(user),
+        "ss_uri": get_user_ss_uri(user, server_host=host),
     }
 
 
@@ -192,17 +193,20 @@ async def get_metrics(
 
 @app.get("/api/v1/users")
 async def api_list_users(
+    request: Request,
     _admin: Annotated[Admin, Depends(get_current_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     status_filter: UserStatus | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None),
 ):
     users = await list_users(session, status=status_filter, search=search)
-    return [_serialize_user(u) for u in users]
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "").split(":")[0] or settings.server_host
+    return [_serialize_user(u, request_host=host) for u in users]
 
 
 @app.post("/api/v1/users", status_code=status.HTTP_201_CREATED)
 async def api_create_user(
+    request: Request,
     body: CreateUserRequest,
     _admin: Annotated[Admin, Depends(get_current_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
@@ -231,13 +235,15 @@ async def api_create_user(
     if ss_cfg:
         await add_ss_inbound_live(user.username, ss_cfg)
 
-    data = _serialize_user(user)
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "").split(":")[0] or settings.server_host
+    data = _serialize_user(user, request_host=host)
     data["raw_password"] = raw_pw
     return data
 
 
 @app.patch("/api/v1/users/{username}")
 async def api_update_user(
+    request: Request,
     username: str,
     body: UpdateUserRequest,
     _admin: Annotated[Admin, Depends(get_current_admin)],
@@ -271,7 +277,8 @@ async def api_update_user(
         ss_cfg = next((c for c in updated.configs if c.protocol == ProtocolType.SHADOWSOCKS), None)
         if ss_cfg:
             await add_ss_inbound_live(updated.username, ss_cfg)
-    return _serialize_user(updated)
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "").split(":")[0] or settings.server_host
+    return _serialize_user(updated, request_host=host)
 
 
 @app.delete("/api/v1/users/{username}")
