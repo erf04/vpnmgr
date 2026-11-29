@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     # OpenVPN
     ovpn_default_proto: str = "tcp"
     ovpn_port_udp: int = 1194
-    ovpn_port_tcp: int = 443
+    ovpn_port_tcp: int = 2083
     ovpn_management_host: str = "127.0.0.1"
     ovpn_management_port: int = 7505
     ovpn_easyrsa_dir: Path = Path("/etc/openvpn/easy-rsa")

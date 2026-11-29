@@ -14,7 +14,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 SERVER_IP="${VPNMGR_SERVER_HOST:-$(curl -s4 --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')}"
 PANEL_PORT="${VPNMGR_PANEL_PORT:-8443}"
-OVPN_PORT="${VPNMGR_OVPN_PORT_TCP:-443}"
+OVPN_PORT="${VPNMGR_OVPN_PORT_TCP:-2083}"
 OVPN_PROTO="${VPNMGR_OVPN_DEFAULT_PROTO:-tcp}"
 ADMIN_USER="${VPNMGR_ADMIN_USER:-admin}"
 ADMIN_PASS="${VPNMGR_ADMIN_PASS:-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
@@ -211,7 +211,7 @@ persist-key
 persist-tun
 management 127.0.0.1 7505
 script-security 2
-auth-user-pass-verify /usr/local/bin/vpnmgr-auth via-env
+auth-user-pass-verify /usr/local/bin/vpnmgr-auth via-file
 client-connect /usr/local/bin/vpnmgr-connect
 client-disconnect /usr/local/bin/vpnmgr-disconnect
 verb 3

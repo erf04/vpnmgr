@@ -238,8 +238,27 @@ async def sync_once(
 
     await session.commit()
 
-    # 3. Enforce expiry and quota limits
-    await enforce_user_limits(session, ovpn_client=ovpn_client, alert_cb=alert_cb)
+    # 3. Reconcile stale OpenVPN ConnectionLog rows with Management Interface
+    ovpn = ovpn_client or OpenVPNManagementClient()
+    ovpn_sessions = await ovpn.get_active_sessions()
+    if ovpn_sessions is not None:
+        live_ovpn_keys = {
+            f"ovpn:{s.username}:{s.real_address.rsplit(':', 1)[0]}" for s in ovpn_sessions
+        }
+        open_ovpn_res = await session.execute(
+            select(ConnectionLog).where(
+                ConnectionLog.protocol == ProtocolType.OPENVPN,
+                ConnectionLog.disconnected_at.is_(None),
+            )
+        )
+        for log in open_ovpn_res.scalars().all():
+            if log.session_key and log.session_key not in live_ovpn_keys:
+                log.disconnected_at = now
+                log.disconnect_reason = "stale"
+        await session.commit()
+
+    # 4. Enforce expiry and quota limits
+    await enforce_user_limits(session, ovpn_client=ovpn, alert_cb=alert_cb)
 
 
 async def monitor_loop(stop_event: asyncio.Event, alert_cb: AlertCallback | None = None) -> None:
