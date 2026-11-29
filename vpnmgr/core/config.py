@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     db_path: Path = Path("/var/lib/vpnmgr/vpnmgr.db")
 
     # OpenVPN
-    ovpn_default_proto: str = "tcp"
-    ovpn_port_udp: int = 1194
+    ovpn_default_proto: str = "udp"
+    ovpn_port_udp: int = 51820
     ovpn_port_tcp: int = 2083
     ovpn_management_host: str = "127.0.0.1"
     ovpn_management_port: int = 7505

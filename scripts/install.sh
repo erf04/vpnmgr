@@ -14,8 +14,8 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 SERVER_IP="${VPNMGR_SERVER_HOST:-$(curl -s4 --max-time 5 https://api.ipify.org || hostname -I | awk '{print $1}')}"
 PANEL_PORT="${VPNMGR_PANEL_PORT:-8443}"
-OVPN_PORT="${VPNMGR_OVPN_PORT_TCP:-2083}"
-OVPN_PROTO="${VPNMGR_OVPN_DEFAULT_PROTO:-tcp}"
+OVPN_PORT="${VPNMGR_OVPN_PORT_UDP:-51820}"
+OVPN_PROTO="${VPNMGR_OVPN_DEFAULT_PROTO:-udp}"
 ADMIN_USER="${VPNMGR_ADMIN_USER:-admin}"
 ADMIN_PASS="${VPNMGR_ADMIN_PASS:-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
 SECRET_KEY="${VPNMGR_SECRET_KEY:-$(head -c 36 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
@@ -161,7 +161,8 @@ VPNMGR_SERVER_HOST=${SERVER_IP}
 VPNMGR_PANEL_PORT=${PANEL_PORT}
 VPNMGR_SECRET_KEY=${SECRET_KEY}
 VPNMGR_OVPN_DEFAULT_PROTO=${OVPN_PROTO}
-VPNMGR_OVPN_PORT_TCP=${OVPN_PORT}
+VPNMGR_OVPN_PORT_UDP=${OVPN_PORT}
+VPNMGR_OVPN_PORT_TCP=2083
 VPNMGR_DB_PATH=/var/lib/vpnmgr/vpnmgr.db
 EOF
 chmod 600 /etc/vpnmgr/vpnmgr.env
@@ -268,8 +269,9 @@ EOF
 # 6. Firewall rules — allow required ports, then enable UFW
 ufw allow 22/tcp >/dev/null || true
 ufw allow 443/tcp >/dev/null || true
-ufw allow 1194/udp >/dev/null || true
-ufw allow "${OVPN_PORT}/tcp" >/dev/null || true
+ufw allow 2083/tcp >/dev/null || true
+ufw allow 51820/udp >/dev/null || true
+ufw allow "${OVPN_PORT}/${OVPN_PROTO}" >/dev/null || true
 ufw allow "${PANEL_PORT}/tcp" >/dev/null || true
 ufw allow 20000:40000/tcp >/dev/null || true
 ufw allow 20000:40000/udp >/dev/null || true
