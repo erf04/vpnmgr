@@ -38,6 +38,7 @@ from vpnmgr.services.subscription import (
     build_subscription_payload,
     generate_qr_png,
     get_user_ss_uri,
+    get_user_vless_uri,
 )
 from vpnmgr.services.telegram_bot import send_telegram_alert
 from vpnmgr.services.user_service import (
@@ -152,6 +153,7 @@ def _serialize_user(user, request_host: str | None = None) -> dict:
             for c in user.configs
         ],
         "ss_uri": get_user_ss_uri(user, server_host=host),
+        "vless_uri": get_user_vless_uri(user, server_host=host),
     }
 
 
@@ -344,14 +346,17 @@ async def api_user_qr(
     username: str,
     _admin: Annotated[Admin, Depends(get_current_admin)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    proto: str = Query(default="vless", pattern="^(vless|ss)$"),
 ):
     user = await get_user_by_username(session, username)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    ss_uri = get_user_ss_uri(user)
-    if not ss_uri:
-        raise HTTPException(status_code=404, detail="Shadowsocks not enabled for user")
-    png = generate_qr_png(ss_uri)
+    uri = get_user_vless_uri(user) if proto == "vless" else get_user_ss_uri(user)
+    if not uri:
+        uri = get_user_ss_uri(user) or get_user_vless_uri(user)
+    if not uri:
+        raise HTTPException(status_code=404, detail="No URI available for user")
+    png = generate_qr_png(uri)
     return Response(content=png, media_type="image/png")
 
 

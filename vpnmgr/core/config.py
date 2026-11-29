@@ -33,13 +33,19 @@ class Settings(BaseSettings):
     ovpn_config_dir: Path = Path("/etc/openvpn/server")
     ovpn_clients_dir: Path = Path("/var/lib/vpnmgr/ovpn-clients")
 
-    # Xray / Shadowsocks
+    # Xray / Shadowsocks / VLESS
     xray_bin: Path = Path("/usr/local/bin/xray")
     xray_config_path: Path = Path("/usr/local/etc/xray/config.json")
     xray_api_addr: str = "127.0.0.1:10085"
     ss_port_min: int = 20000
     ss_port_max: int = 40000
     ss_default_method: str = "chacha20-ietf-poly1305"
+    vless_port: int = 8443
+    reality_server_names: str = "www.microsoft.com,learn.microsoft.com"
+    reality_dest: str = "www.microsoft.com:443"
+    reality_private_key: str = "gNP8p6n7iGq1s_k_9z_wX_8q_s_9k_X_s9k_X_s9k_U="  # Overwritten or loaded
+    reality_public_key: str = "p6n7iGq1s_k_9z_wX_8q_s_9k_X_s9k_X_s9k_X_s8="
+    reality_short_ids: str = "6ba7b810,0123456789abcdef"
 
     # Monitor & enforcement
     monitor_interval_seconds: int = 10

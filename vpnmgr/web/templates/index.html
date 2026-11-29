@@ -188,13 +188,18 @@
                         TCP
                       </button>
                     </div>
+                    <!-- Copy VLESS Reality URI (Anti-filter / Irancell) -->
+                    <button @click="copyText(u.vless_uri, 'VLESS Reality link copied!')" x-show="u.vless_uri" title="Copy VLESS Reality URI (Best for Irancell)"
+                            class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 text-xs font-mono font-medium transition shadow-sm">
+                      VLESS
+                    </button>
                     <!-- Copy ss:// URI -->
                     <button @click="copyText(u.ss_uri, 'Shadowsocks link copied!')" x-show="u.ss_uri" title="Copy Shadowsocks URI"
-                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-mono font-medium transition border border-slate-700/60">
+                            class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono font-medium transition border border-slate-700/60">
                       ss://
                     </button>
                     <!-- Show QR -->
-                    <button @click="showQr(u)" x-show="u.ss_uri" title="Show QR Code"
+                    <button @click="showQr(u)" x-show="u.vless_uri || u.ss_uri" title="Show QR Code"
                             class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-mono font-medium transition border border-slate-700/60">
                       QR
                     </button>
@@ -559,17 +564,17 @@
           this.showToast(`Downloaded ${proto.toUpperCase()} .ovpn profile`);
         },
         async showQr(u) {
-          const res = await fetch(`/api/v1/users/${u.username}/qr`, { headers: this.headers() });
+          const res = await fetch(`/api/v1/users/${u.username}/qr?proto=vless`, { headers: this.headers() });
           if (!res.ok) {
-            alert('Shadowsocks is not enabled or failed to generate QR');
+            alert('Could not generate QR code');
             return;
           }
           const blob = await res.blob();
           this.qrModal = {
             show: true,
-            title: `${u.username} — Shadowsocks`,
+            title: `${u.username} — QR Code`,
             imgUrl: URL.createObjectURL(blob),
-            rawLink: u.ss_uri || ''
+            rawLink: u.vless_uri || u.ss_uri || ''
           };
         },
         getSubUrl(u) {

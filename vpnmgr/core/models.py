@@ -41,6 +41,7 @@ class UserStatus(str, enum.Enum):
 class ProtocolType(str, enum.Enum):
     OPENVPN = "openvpn"
     SHADOWSOCKS = "shadowsocks"
+    VLESS = "vless"
 
 
 class OvpnAuthMode(str, enum.Enum):
@@ -137,6 +138,9 @@ class UserProtocolConfig(Base):
     ss_port: Mapped[int | None] = mapped_column(Integer, unique=True, nullable=True, index=True)
     ss_method: Mapped[str | None] = mapped_column(String(64), nullable=True)
     ss_password: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    # VLESS Reality specific
+    vless_uuid: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

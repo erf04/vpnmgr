@@ -80,7 +80,7 @@ async def create_vpn_user(
     traffic_limit_bytes: int = 0,
     days: int | None = None,
     expires_at: datetime | None = None,
-    protocols: Sequence[ProtocolType] = (ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS),
+    protocols: Sequence[ProtocolType] = (ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS, ProtocolType.VLESS),
     ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.CERT_AND_PASS,
     ss_method: str | None = None,
     note: str = "",
@@ -130,6 +130,15 @@ async def create_vpn_user(
                 ss_port=port,
                 ss_method=ss_method or settings.ss_default_method,
                 ss_password=generate_secret(20),
+            )
+            session.add(cfg)
+        elif proto == ProtocolType.VLESS:
+            import uuid
+            cfg = UserProtocolConfig(
+                user_id=user.id,
+                protocol=ProtocolType.VLESS,
+                enabled=True,
+                vless_uuid=str(uuid.uuid4()),
             )
             session.add(cfg)
 

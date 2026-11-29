@@ -47,8 +47,60 @@ def build_ss_inbound(username: str, cfg: UserProtocolConfig) -> dict[str, Any]:
     }
 
 
+def build_vless_uri(
+    *,
+    host: str,
+    port: int,
+    uuid_str: str,
+    tag: str,
+    sni: str = "www.microsoft.com",
+    pbk: str | None = None,
+    sid: str = "6ba7b810",
+) -> str:
+    """Build a standard VLESS+Reality URI."""
+    public_key = pbk or settings.reality_public_key
+    short_id = sid or settings.reality_short_ids.split(",")[0]
+    return (
+        f"vless://{uuid_str}@{host}:{port}?"
+        f"encryption=none&flow=xtls-rprx-vision&security=reality&sni={sni}"
+        f"&fp=chrome&pbk={public_key}&sid={short_id}&type=tcp#{quote(tag)}"
+    )
+
+
+def build_vless_inbound(vless_clients: list[dict[str, str]]) -> dict[str, Any]:
+    """Build single VLESS Reality inbound for Xray-core."""
+    server_names = [s.strip() for s in settings.reality_server_names.split(",") if s.strip()]
+    short_ids = [s.strip() for s in settings.reality_short_ids.split(",") if s.strip()]
+    return {
+        "tag": "vless-in",
+        "listen": "0.0.0.0",
+        "port": settings.vless_port,
+        "protocol": "vless",
+        "settings": {
+            "clients": vless_clients,
+            "decryption": "none",
+        },
+        "streamSettings": {
+            "network": "tcp",
+            "security": "reality",
+            "realitySettings": {
+                "show": False,
+                "dest": settings.reality_dest,
+                "xver": 0,
+                "serverNames": server_names,
+                "privateKey": settings.reality_private_key,
+                "shortIds": short_ids,
+            },
+        },
+        "sniffing": {
+            "enabled": True,
+            "destOverride": ["http", "tls"],
+        },
+    }
+
+
 def build_xray_config(users: list[VPNUser]) -> dict[str, Any]:
-    """Build complete Xray-core config.json from active Shadowsocks users."""
+    """Build complete Xray-core config.json from active Shadowsocks & VLESS users."""
     api_host, api_port_str = settings.xray_api_addr.split(":", 1)
     inbounds: list[dict[str, Any]] = [
         {
@@ -60,15 +112,33 @@ def build_xray_config(users: list[VPNUser]) -> dict[str, Any]:
         }
     ]
 
+    vless_clients: list[dict[str, str]] = []
+
     for user in users:
         if user.status != UserStatus.ACTIVE or user.is_expired or user.is_quota_exceeded:
             continue
+        # Shadowsocks
         ss_cfg = next(
             (c for c in user.configs if c.protocol == ProtocolType.SHADOWSOCKS and c.enabled),
             None,
         )
         if ss_cfg and ss_cfg.ss_port:
             inbounds.append(build_ss_inbound(user.username, ss_cfg))
+
+        # VLESS
+        vless_cfg = next(
+            (c for c in user.configs if c.protocol == ProtocolType.VLESS and c.enabled),
+            None,
+        )
+        if vless_cfg and vless_cfg.vless_uuid:
+            vless_clients.append({
+                "id": vless_cfg.vless_uuid,
+                "flow": "xtls-rprx-vision",
+                "email": f"{user.username}@vpnmgr",
+            })
+
+    if vless_clients:
+        inbounds.append(build_vless_inbound(vless_clients))
 
     return {
         "log": {"loglevel": "warning"},

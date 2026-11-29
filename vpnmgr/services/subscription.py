@@ -8,7 +8,23 @@ import qrcode
 
 from vpnmgr.core.config import settings
 from vpnmgr.core.models import ProtocolType, VPNUser
-from vpnmgr.services.xray_ss import build_ss_uri
+from vpnmgr.services.xray_ss import build_ss_uri, build_vless_uri
+
+
+def get_user_vless_uri(user: VPNUser, server_host: str | None = None) -> str | None:
+    host = server_host or settings.server_ip or settings.server_host
+    vless_cfg = next(
+        (c for c in user.configs if c.protocol == ProtocolType.VLESS and c.enabled),
+        None,
+    )
+    if vless_cfg is None or not vless_cfg.vless_uuid:
+        return None
+    return build_vless_uri(
+        host=host,
+        port=settings.vless_port,
+        uuid_str=vless_cfg.vless_uuid,
+        tag=f"{user.username}-Reality",
+    )
 
 
 def generate_qr_png(data: str) -> bytes:
@@ -53,6 +69,9 @@ def build_subscription_payload(user: VPNUser, server_host: str | None = None) ->
     """Build base64-encoded subscription payload compatible with v2rayNG/Shadowrocket/Streisand."""
     uris: list[str] = []
     host = server_host or settings.server_ip or settings.server_host
+    vless_uri = get_user_vless_uri(user, server_host=host)
+    if vless_uri:
+        uris.append(vless_uri)
     ss_uri = get_user_ss_uri(user, server_host=host)
     if ss_uri:
         uris.append(ss_uri)
