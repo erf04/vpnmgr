@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     # Server identity
     server_host: str = "127.0.0.1"
+    server_ip: str = ""  # Explicit public IP for client VPN configs (bypassing CDN/Cloudflare)
     panel_port: int = 8443
     panel_bind: str = "0.0.0.0"
     secret_key: str = "change-me-in-production-to-a-long-random-string"

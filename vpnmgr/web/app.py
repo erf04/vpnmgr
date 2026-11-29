@@ -128,7 +128,7 @@ class UpdateUserRequest(BaseModel):
 
 
 def _serialize_user(user, request_host: str | None = None) -> dict:
-    host = request_host or settings.server_host
+    host = settings.server_ip or settings.server_host
     return {
         "id": user.id,
         "username": user.username,
@@ -324,8 +324,9 @@ async def api_download_ovpn(
     cert_cn = ovpn_cfg.ovpn_cert_cn or user.username
     if mode != OvpnAuthMode.PASS_ONLY:
         await ensure_easyrsa_client_cert(cert_cn)
+    host = settings.server_ip or settings.server_host
     content = render_ovpn_profile(
-        server_host=settings.server_host,
+        server_host=host,
         port=port,
         proto=proto,
         auth_mode=mode,

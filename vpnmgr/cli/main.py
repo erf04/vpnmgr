@@ -312,8 +312,9 @@ def user_export(
         mode = ovpn_cfg.ovpn_auth_mode if ovpn_cfg and ovpn_cfg.ovpn_auth_mode else OvpnAuthMode.PASS_ONLY
         proto = settings.ovpn_default_proto
         port = settings.ovpn_port_tcp if proto == "tcp" else settings.ovpn_port_udp
+        host = settings.server_ip or settings.server_host
         content = render_ovpn_profile(
-            server_host=settings.server_host,
+            server_host=host,
             port=port,
             proto=proto,
             auth_mode=mode,

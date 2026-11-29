@@ -17,7 +17,7 @@ PANEL_PORT="${VPNMGR_PANEL_PORT:-8443}"
 OVPN_PORT="${VPNMGR_OVPN_PORT_UDP:-51820}"
 OVPN_PROTO="${VPNMGR_OVPN_DEFAULT_PROTO:-udp}"
 ADMIN_USER="${VPNMGR_ADMIN_USER:-admin}"
-ADMIN_PASS="${VPNMGR_ADMIN_PASS:-$(head -c 12 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
+ADMIN_PASS="${VPNMGR_ADMIN_PASS:-admin1234}"
 SECRET_KEY="${VPNMGR_SECRET_KEY:-$(head -c 36 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')}"
 
 echo "=================================================="
@@ -158,6 +158,7 @@ ln -sf /opt/vpnmgr/venv/bin/vpnmgr /usr/local/bin/vpnmgr
 
 cat >/etc/vpnmgr/vpnmgr.env <<EOF
 VPNMGR_SERVER_HOST=${SERVER_IP}
+VPNMGR_SERVER_IP=${SERVER_IP}
 VPNMGR_PANEL_PORT=${PANEL_PORT}
 VPNMGR_SECRET_KEY=${SECRET_KEY}
 VPNMGR_OVPN_DEFAULT_PROTO=${OVPN_PROTO}

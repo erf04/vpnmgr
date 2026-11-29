@@ -33,7 +33,7 @@ def generate_qr_ascii(data: str) -> str:
 
 
 def get_user_ss_uri(user: VPNUser, server_host: str | None = None) -> str | None:
-    host = server_host or settings.server_host
+    host = server_host or settings.server_ip or settings.server_host
     ss_cfg = next(
         (c for c in user.configs if c.protocol == ProtocolType.SHADOWSOCKS and c.enabled),
         None,
@@ -52,7 +52,8 @@ def get_user_ss_uri(user: VPNUser, server_host: str | None = None) -> str | None
 def build_subscription_payload(user: VPNUser, server_host: str | None = None) -> str:
     """Build base64-encoded subscription payload compatible with v2rayNG/Shadowrocket/Streisand."""
     uris: list[str] = []
-    ss_uri = get_user_ss_uri(user, server_host=server_host)
+    host = server_host or settings.server_ip or settings.server_host
+    ss_uri = get_user_ss_uri(user, server_host=host)
     if ss_uri:
         uris.append(ss_uri)
     raw = "\n".join(uris)
