@@ -53,16 +53,17 @@ def build_vless_uri(
     port: int,
     uuid_str: str,
     tag: str,
-    sni: str = "www.microsoft.com",
+    sni: str | None = None,
     pbk: str | None = None,
-    sid: str = "6ba7b810",
+    sid: str | None = None,
 ) -> str:
     """Build a standard VLESS+Reality URI."""
     public_key = pbk or settings.reality_public_key
     short_id = sid or settings.reality_short_ids.split(",")[0]
+    server_name = sni or settings.reality_server_names.split(",")[0].strip()
     return (
         f"vless://{uuid_str}@{host}:{port}?"
-        f"encryption=none&flow=xtls-rprx-vision&security=reality&sni={sni}"
+        f"encryption=none&flow=xtls-rprx-vision&security=reality&sni={server_name}"
         f"&fp=chrome&pbk={public_key}&sid={short_id}&type=tcp#{quote(tag)}"
     )
 

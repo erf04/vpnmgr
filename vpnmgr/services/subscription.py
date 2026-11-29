@@ -65,6 +65,88 @@ def get_user_ss_uri(user: VPNUser, server_host: str | None = None) -> str | None
     )
 
 
+def build_clash_yaml(user: VPNUser, server_host: str | None = None) -> str:
+    """Generate a ready-to-use Clash.Meta / Mihomo / Clash Verge YAML config."""
+    host = server_host or settings.server_ip or settings.server_host
+    proxies = []
+    proxy_names = []
+
+    # Check VLESS Reality
+    vless_cfg = next(
+        (c for c in user.configs if c.protocol == ProtocolType.VLESS and c.enabled),
+        None,
+    )
+    if vless_cfg and vless_cfg.vless_uuid:
+        server_name = settings.reality_server_names.split(",")[0].strip()
+        short_id = settings.reality_short_ids.split(",")[0].strip()
+        p_name = f"{user.username}-VLESS-Reality"
+        proxies.append(f"""  - name: "{p_name}"
+    type: vless
+    server: {host}
+    port: {settings.vless_port}
+    uuid: {vless_cfg.vless_uuid}
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: {server_name}
+    reality-opts:
+      public-key: {settings.reality_public_key}
+      short-id: {short_id}
+    client-fingerprint: chrome""")
+        proxy_names.append(f'"{p_name}"')
+
+    # Check Shadowsocks
+    ss_cfg = next(
+        (c for c in user.configs if c.protocol == ProtocolType.SHADOWSOCKS and c.enabled),
+        None,
+    )
+    if ss_cfg and ss_cfg.ss_port and ss_cfg.ss_password:
+        p_name = f"{user.username}-Shadowsocks"
+        proxies.append(f"""  - name: "{p_name}"
+    type: ss
+    server: {host}
+    port: {ss_cfg.ss_port}
+    cipher: {ss_cfg.ss_method or settings.ss_default_method}
+    password: "{ss_cfg.ss_password}"
+    udp: true""")
+        proxy_names.append(f'"{p_name}"')
+
+    if not proxies:
+        return "# No proxies enabled for this user."
+
+    proxies_block = "\n".join(proxies)
+    proxy_list_block = "\n      - ".join(proxy_names)
+
+    return f"""port: 7890
+socks-port: 7891
+allow-lan: false
+mode: rule
+log-level: info
+unified-delay: true
+
+dns:
+  enable: true
+  ipv6: false
+  nameserver:
+    - 1.1.1.1
+    - 8.8.8.8
+
+proxies:
+{proxies_block}
+
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - {proxy_list_block}
+      - DIRECT
+
+rules:
+  - MATCH,PROXY
+"""
+
+
 def build_subscription_payload(user: VPNUser, server_host: str | None = None) -> str:
     """Build base64-encoded subscription payload compatible with v2rayNG/Shadowrocket/Streisand."""
     uris: list[str] = []

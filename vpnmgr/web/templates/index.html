@@ -188,6 +188,11 @@
                         TCP
                       </button>
                     </div>
+                    <!-- Download Clash Config (.yaml) -->
+                    <button @click="downloadClash(u.username)" title="Download Clash Verge / Mihomo YAML Profile"
+                            class="px-2.5 py-1 rounded-lg bg-orange-950/70 hover:bg-orange-900 border border-orange-800/60 text-orange-300 text-xs font-mono font-medium transition shadow-sm">
+                      Clash
+                    </button>
                     <!-- Copy VLESS Reality URI (Anti-filter / Irancell) -->
                     <button @click="copyText(u.vless_uri, 'VLESS Reality link copied!')" x-show="u.vless_uri" title="Copy VLESS Reality URI (Best for Irancell)"
                             class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 text-xs font-mono font-medium transition shadow-sm">
@@ -562,6 +567,19 @@
           a.download = `${username}-${proto}.ovpn`;
           a.click();
           this.showToast(`Downloaded ${proto.toUpperCase()} .ovpn profile`);
+        },
+        async downloadClash(username) {
+          const res = await fetch(`/api/v1/users/${username}/clash`, { headers: this.headers() });
+          if (!res.ok) {
+            alert('Failed to generate Clash config');
+            return;
+          }
+          const blob = await res.blob();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${username}-clash.yaml`;
+          a.click();
+          this.showToast('Downloaded Clash Verge YAML profile');
         },
         async showQr(u) {
           const res = await fetch(`/api/v1/users/${u.username}/qr?proto=vless`, { headers: this.headers() });

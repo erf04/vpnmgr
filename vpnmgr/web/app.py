@@ -35,6 +35,7 @@ from vpnmgr.services.openvpn import (
     revoke_easyrsa_client_cert,
 )
 from vpnmgr.services.subscription import (
+    build_clash_yaml,
     build_subscription_payload,
     generate_qr_png,
     get_user_ss_uri,
@@ -341,6 +342,23 @@ async def api_download_ovpn(
     )
 
 
+@app.get("/api/v1/users/{username}/clash")
+async def api_download_clash(
+    username: str,
+    _admin: Annotated[Admin, Depends(get_current_admin)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+):
+    user = await get_user_by_username(session, username)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    content = build_clash_yaml(user)
+    return Response(
+        content=content,
+        media_type="application/x-yaml",
+        headers={"Content-Disposition": f'attachment; filename="{username}-clash.yaml"'},
+    )
+
+
 @app.get("/api/v1/users/{username}/qr")
 async def api_user_qr(
     username: str,
@@ -422,8 +440,11 @@ async def api_backup(_admin: Annotated[Admin, Depends(get_current_admin)]):
 async def public_subscription(
     token: str,
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    format: str | None = Query(default=None),
 ):
     user = await get_user_by_sub_token(session, token)
     if not user or user.status != UserStatus.ACTIVE:
         raise HTTPException(status_code=404, detail="Subscription not found or inactive")
+    if format == "clash":
+        return Response(content=build_clash_yaml(user), media_type="application/x-yaml")
     return build_subscription_payload(user)
