@@ -52,7 +52,7 @@ from vpnmgr.services.user_service import (
     list_users,
     update_vpn_user,
 )
-from vpnmgr.services.xray_ss import add_ss_inbound_live, remove_ss_inbound_live
+from vpnmgr.services.xray_ss import add_ss_inbound_live, remove_ss_inbound_live, sync_xray_config_file
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -111,7 +111,7 @@ class CreateUserRequest(BaseModel):
     traffic_limit_gb: float = Field(default=0, ge=0)
     days: int | None = Field(default=30, ge=0)
     protocols: list[ProtocolType] = Field(
-        default_factory=lambda: [ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS]
+        default_factory=lambda: [ProtocolType.OPENVPN, ProtocolType.SHADOWSOCKS, ProtocolType.VLESS]
     )
     ovpn_auth_mode: OvpnAuthMode = OvpnAuthMode.CERT_AND_PASS
     note: str = ""
@@ -237,6 +237,9 @@ async def api_create_user(
     ss_cfg = next((c for c in user.configs if c.protocol == ProtocolType.SHADOWSOCKS), None)
     if ss_cfg:
         await add_ss_inbound_live(user.username, ss_cfg)
+    if ProtocolType.VLESS in body.protocols:
+        all_active_users = await list_users(session)
+        await sync_xray_config_file(all_active_users)
 
     host = request.headers.get("x-forwarded-host") or request.headers.get("host", "").split(":")[0] or settings.server_host
     data = _serialize_user(user, request_host=host)

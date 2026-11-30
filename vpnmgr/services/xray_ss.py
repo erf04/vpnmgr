@@ -179,6 +179,21 @@ def write_xray_config(users: list[VPNUser], path: Path | None = None) -> Path:
     return target
 
 
+async def sync_xray_config_file(users: list[VPNUser]) -> bool:
+    """Rewrite config.json with current active users and reload/restart xray if installed."""
+    try:
+        write_xray_config(users)
+        proc = await asyncio.create_subprocess_exec(
+            "systemctl", "restart", "xray",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        await proc.communicate()
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
 async def _run_xray_api(*args: str) -> tuple[int, str, str]:
     if not settings.xray_bin.exists():
         return 1, "", "xray binary not found"

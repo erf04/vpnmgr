@@ -34,7 +34,7 @@ from vpnmgr.services.openvpn import (
     render_ovpn_profile,
     revoke_easyrsa_client_cert,
 )
-from vpnmgr.services.subscription import generate_qr_ascii, get_user_ss_uri
+from vpnmgr.services.subscription import generate_qr_ascii, get_user_ss_uri, get_user_vless_uri
 from vpnmgr.services.user_service import (
     create_vpn_user,
     delete_vpn_user,
@@ -46,7 +46,7 @@ from vpnmgr.services.user_service import (
     parse_size_to_bytes,
     update_vpn_user,
 )
-from vpnmgr.services.xray_ss import add_ss_inbound_live, remove_ss_inbound_live
+from vpnmgr.services.xray_ss import add_ss_inbound_live, remove_ss_inbound_live, sync_xray_config_file
 
 app = typer.Typer(help="vpnmgr - Multi-protocol VPN Manager (OpenVPN + Shadowsocks/Xray)")
 user_app = typer.Typer(help="Manage VPN users (single-user / multi-user)")
@@ -73,7 +73,7 @@ def user_create(
     max_connections: Optional[int] = typer.Option(None, "--max-conn", help="Max concurrent connections (0=unlimited)"),
     quota: str = typer.Option("0", "--quota", help="Traffic limit e.g. 50G, 500M, or 0 for unlimited"),
     days: Optional[int] = typer.Option(30, "--days", help="Validity in days (0 for no expiry)"),
-    protocols: str = typer.Option("openvpn,shadowsocks", "--protocols", help="Comma-separated protocols"),
+    protocols: str = typer.Option("openvpn,shadowsocks,vless", "--protocols", help="Comma-separated protocols"),
     ovpn_mode: OvpnAuthMode = typer.Option(OvpnAuthMode.CERT_AND_PASS, "--ovpn-mode", help="cert_and_pass|cert_only|pass_only"),
     password: Optional[str] = typer.Option(None, "--password", help="Custom password (auto-generated if omitted)"),
     note: str = typer.Option("", "--note", help="Optional note"),
@@ -107,6 +107,9 @@ def user_create(
             ss_cfg = next((c for c in user.configs if c.protocol == ProtocolType.SHADOWSOCKS), None)
             if ss_cfg:
                 await add_ss_inbound_live(user.username, ss_cfg)
+            if ProtocolType.VLESS in proto_list:
+                all_active_users = await list_users(session)
+                await sync_xray_config_file(all_active_users)
             return user, raw_pw
 
     try:
@@ -123,6 +126,9 @@ def user_create(
     ss_uri = get_user_ss_uri(user)
     if ss_uri:
         console.print(f"  Shadowsocks URI: [cyan]{ss_uri}[/cyan]")
+    vless_uri = get_user_vless_uri(user)
+    if vless_uri:
+        console.print(f"  VLESS URI: [cyan]{vless_uri}[/cyan]")
 
 
 @user_app.command("list")
